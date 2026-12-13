@@ -1,0 +1,38 @@
+name: Deploy to Fly
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: deploy-group
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FLY_ORG: ${{ vars.FLY_ORG || 'personal' }}
+      FLY_REGION: iad
+      DASH_PASS: ${{ secrets.DASH_PASS }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      PROXY_URL: ${{ secrets.PROXY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Create app and storage volume (first run only)
+        run: |
+          APP=$(sed -n 's/^app *= *"\(.*\)"/\1/p' fly.toml | head -1)
+          if [ "$APP" = "CHANGE-ME-ps5-bot" ]; then echo "Edit fly.toml and pick your own app name first"; exit 1; fi
+          flyctl status --app "$APP" >/dev/null 2>&1 || flyctl apps create "$APP" --org "$FLY_ORG"
+          flyctl volumes list --app "$APP" | grep -q ps5data || flyctl volumes create ps5data --app "$APP" --region "$FLY_REGION" --size 1 --yes
+
+      - name: Set app secrets
+        run: |
+          APP=$(sed -n 's/^app *= *"\(.*\)"/\1/p' fly.toml | head -1)
+          args=(DASH_PASS="$DASH_PASS" NTFY_TOPIC="$NTFY_TOPIC" DASH_URL="https://$APP.fly.dev")
+          if [ -n "$PROXY_URL" ]; then args+=(PROXY_URL="$PROXY_URL"); fi
+          flyctl secrets set --stage --app "$APP" "${args[@]}"
+
+      - name: Deploy (exactly one machine, so it can never double-buy)
+        run: flyctl deploy --remote-only --ha=false
