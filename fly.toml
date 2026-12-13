@@ -1,5 +1,5 @@
 # EDIT THE NEXT LINE: pick a unique name (lowercase letters, numbers, dashes), e.g. ps5-bot-jsmith42
-app = "CHANGE-ME-ps5-bot"
+app = "PS5-tracker2000"
 primary_region = "iad"   # US East. Must match the region in .github/workflows/fly.yml
 
 [build]
