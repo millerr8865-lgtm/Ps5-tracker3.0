@@ -1,34 +1,29 @@
-# fly.toml app configuration file generated for ps5-tracker3-0 on 2026-12-13T17:38:36Z
-#
-# See https://docs.fly.io/reference/configuration for information about how to use this file.
-#
-
-app = 'ps5-tracker3.0'
-primary_region = 'iad'
+app = "ps5-tracker3-0"
+primary_region = "iad"
 
 [build]
-[deploy]
-  strategy = 'immediate'
 
 [env]
-  AUTOSTART = 'false'
-  DATA_DIR = '/data'
-  DRY_RUN = 'true'
-  PORT = '8080'
-  SCAN_HOURS = '6'
+  DATA_DIR = "/data"
+  PORT = "8080"
+  DRY_RUN = "true"
+  AUTOSTART = "false"
+  SCAN_HOURS = "6"
 
-[[mounts]]
-  source = 'ps5data'
-  destination = '/data'
+[mounts]
+  source = "ps5data"
+  destination = "/data"
+
+[deploy]
+  strategy = "immediate"
 
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = 'off'
+  auto_stop_machines = "off"
   auto_start_machines = false
   min_machines_running = 1
 
 [[vm]]
-  memory = '4 GB'
-  cpu_kind = 'shared'
-  cpus = 1
+  size = "shared-cpu-4x"
+  memory = "4gb"
