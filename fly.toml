@@ -1,0 +1,30 @@
+# EDIT THE NEXT LINE: pick a unique name (lowercase letters, numbers, dashes), e.g. ps5-bot-jsmith42
+app = "CHANGE-ME-ps5-bot"
+primary_region = "iad"   # US East. Must match the region in .github/workflows/fly.yml
+
+[build]
+
+[env]
+  DATA_DIR = "/data"
+  PORT = "8080"
+  DRY_RUN = "true"       # leave true until a dry run has reached checkout on every retailer
+  AUTOSTART = "false"
+  SCAN_HOURS = "6"
+
+[mounts]
+  source = "ps5data"
+  destination = "/data"
+
+[deploy]
+  strategy = "immediate"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"      # the bot must never be put to sleep
+  auto_start_machines = false
+  min_machines_running = 1
+
+[[vm]]
+  size = "shared-cpu-4x"
+  memory = "4gb"                  # room for up to 3-4 headless browsers at once
