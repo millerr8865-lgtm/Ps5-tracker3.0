@@ -148,7 +148,7 @@ RESOLVE_JS = r"""
 lock = threading.Lock()
 CMDS = queue.Queue()
 S = {"paused": os.getenv("AUTOSTART", "false").lower() != "true", "done": False,
-     "result": "", "round": 0, "setup": False, "live": 0, "scan_now": False, "last_scan": 0,
+     "result": "", "round": 0, "setup": False, "live": 0, "held_at": 0, "scan_now": False, "last_scan": 0,
      "dry_run": os.getenv("DRY_RUN", "true").lower() != "false"}
 SITE_STATE = {}
 STREAK = collections.defaultdict(int)
@@ -749,6 +749,13 @@ def handle(page, ctx, c):
     elif cmd == "myip":
         page.goto("https://api.ipify.org", wait_until="domcontentloaded", timeout=30000)
         log("Your address as retailers see it is shown in the picture.")
+    elif cmd == "down":  # press and hold (for "press & hold" checks you complete yourself)
+        page.mouse.move(c["x"], c["y"])
+        page.mouse.down()
+        S["held_at"] = time.time()
+    elif cmd == "up":
+        page.mouse.up()
+        S["held_at"] = 0
     elif cmd == "tap":
         page.mouse.click(c["x"], c["y"])
         page.wait_for_timeout(600)
@@ -785,6 +792,13 @@ def run_setup():
             try:
                 c = CMDS.get(timeout=1)
             except queue.Empty:
+                if S["held_at"] and time.time() - S["held_at"] > 25:
+                    try:
+                        page.mouse.up()
+                    except Exception:
+                        pass
+                    S["held_at"] = 0
+                snap(page)  # show loading bars and progress without needing a tap
                 continue
             try:
                 handle(page, ctx, c)
@@ -988,7 +1002,7 @@ def setup_cmd():
     try:
         if c == "open" and site_by_id(d.get("site")):
             msg = {"cmd": c, "site": d["site"]}
-        elif c == "tap":
+        elif c in ("tap", "down"):
             msg = {"cmd": c, "x": float(d["x"]), "y": float(d["y"])}
         elif c == "type" and isinstance(d.get("text"), str) and len(d["text"]) <= 200:
             msg = {"cmd": c, "text": d["text"]}
@@ -996,7 +1010,7 @@ def setup_cmd():
             msg = {"cmd": c, "key": d["key"]}
         elif c == "scroll" and d.get("dy") in (-500, 500):
             msg = {"cmd": c, "dy": d["dy"]}
-        elif c in ("back", "save", "myip"):
+        elif c in ("back", "save", "myip", "up"):
             msg = {"cmd": c}
         else:
             abort(400)
@@ -1050,7 +1064,7 @@ button:disabled{opacity:.5}
 .mut{color:var(--mut);font-size:13px;margin-top:4px;word-break:break-word}a{color:var(--run)}
 ul{margin:6px 0 0;padding-left:18px;font-size:14px}
 .capbox{flex:1;min-width:130px}.capbox label{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
-#live{width:100%;border:1px solid var(--bd);border-radius:10px;display:block;background:#fff;touch-action:manipulation}
+#live{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;width:100%;border:1px solid var(--bd);border-radius:10px;display:block;background:#fff;touch-action:manipulation}
 pre{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;font-size:12px;overflow-x:auto;max-height:260px;white-space:pre-wrap;word-break:break-word}
 #off{display:none;background:var(--bad);color:#fff;padding:8px;border-radius:8px;margin-bottom:8px}
 .sm{flex:0 0 auto;min-width:0;padding:8px 12px;font-size:14px}
@@ -1080,6 +1094,8 @@ pre{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding
 <label class="mut"><input type="checkbox" id="mask"> Hide text (passwords)</label>
 <div class="row"><button data-k="Enter">Enter</button><button data-k="Tab">Tab</button><button data-k="Backspace">Delete</button></div>
 <div class="row"><button id="up">Scroll up</button><button id="dn">Scroll down</button><button id="back">Back</button></div>
+<div class="row"><button id="hold">Hold mode: OFF</button><button id="rel">Release</button></div>
+<div class="mut">For a "press and hold" check: turn Hold mode on, tap and keep the button pressed on the picture, watch the bar fill, then tap Release. It lets go by itself after 25 seconds.</div>
 <div class="row"><button id="myip">Check my IP</button><button id="save">Save session</button></div></div></div>
 <h1>Log</h1><pre id="log"></pre>
 </section>
@@ -1131,8 +1147,11 @@ $('#mask').onchange=e=>{$('#txt').type=e.target.checked?'password':'text'};
 document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>cmd('key',{key:b.dataset.k}));
 $('#up').onclick=()=>cmd('scroll',{dy:-500});$('#dn').onclick=()=>cmd('scroll',{dy:500});
 $('#myip').onclick=()=>cmd('myip');$('#back').onclick=()=>cmd('back');$('#save').onclick=()=>cmd('save');
+let holdMode=false;
+$('#hold').onclick=()=>{holdMode=!holdMode;$('#hold').textContent='Hold mode: '+(holdMode?'ON':'OFF')};
+$('#rel').onclick=()=>cmd('up');
 $('#live').onclick=e=>{const i=e.target,r=i.getBoundingClientRect();
-cmd('tap',{x:(e.clientX-r.left)*i.naturalWidth/r.width,y:(e.clientY-r.top)*i.naturalHeight/r.height})};
+cmd(holdMode?'down':'tap',{x:(e.clientX-r.left)*i.naturalWidth/r.width,y:(e.clientY-r.top)*i.naturalHeight/r.height})};
 
 function render(d){cur=d;const b=$('#banner');
 b.className='banner '+(d.done?'ok':(d.paused||!d.active)?'warn':'run');
