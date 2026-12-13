@@ -3,7 +3,7 @@
 # See https://docs.fly.io/reference/configuration for information about how to use this file.
 #
 
-app = 'ps5-tracker3-0'
+app = 'ps5-tracker3.0'
 primary_region = 'iad'
 
 [build]
